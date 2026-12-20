@@ -1,7 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getDatabase } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import {
-    getAuth,
+    initializeAuth,
+    indexedDBLocalPersistence,
+    browserLocalPersistence,
     onAuthStateChanged,
     signInAnonymously,
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
@@ -20,7 +22,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 export const db = getDatabase(app);
-export const auth = getAuth(app);
+export const auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+});
 
 export let noAuthMode = false;
 
@@ -29,7 +33,7 @@ async function isIndexedDBBlocked() {
         let dbTest;
         try {
             const request = indexedDB.open("test-db-for-auth-check");
-            request.onerror = () => resolve(true);   // blocked
+            request.onerror = () => resolve(true); // blocked
             request.onsuccess = () => {
                 dbTest = request.result;
                 dbTest.close();

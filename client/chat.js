@@ -13,6 +13,8 @@ import {
     sendEmailVerification,
     signOut
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+const mark = (label) => console.log(`%c[boot] ${label}: ${Math.round(performance.now())} ms`, "color:#96979e");
+mark("chat.js evaluated");
 
 
 // CONSTANTS
@@ -39,11 +41,13 @@ const VOICE_THEMES = {
     aurora: "linear-gradient(135deg, #00F260, #0575E6)",
     admin: "linear-gradient(135deg, #4E00CA, #FF0044)"
 };
+const remoteScreenTracks = {};
 const userCache = {};
 const RAPIDAPI_KEY = "e452917639msh3e1d3638f3dfda0p18658ejsn7f02a7ccf1d8";
 const RAPIDAPI_HOST = "instagram-downloader-download-instagram-videos-stories1.p.rapidapi.com"
 const RAPIDAPI_DOWNLOAD_URL = `https://${RAPIDAPI_HOST}/youtube/download`;
 const YT_REGEX = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?[^\s<]*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[^\s<]*)/i;
+
 
 // GLOBALS
 let uid = null;
@@ -55,6 +59,7 @@ let unsubscribe = null;
 let myServers = JSON.parse(localStorage.getItem("myServers") || "[]");
 let attachedFile = null;
 let lastMessage = null;
+let forceScrollBottom = false;
 let activeUsersUnsub = null;
 let unreadCounts = {};
 let lastRead = JSON.parse(localStorage.getItem("lastRead") || "{}");
@@ -72,7 +77,6 @@ let screenShareSessions = {};
 let screenShareLock = null;
 let screenShareSessionsUnsub = null;
 let screenShareLockUnsub = null;
-const remoteScreenTracks = {};
 let voiceUsersData = {};
 let screenShareStarting = false;
 let healingShareRecords = false;
@@ -87,6 +91,8 @@ let lastUploadTimestamp = 0;
 let isHandlingSignup = false;
 let lastVoiceUsers = [];
 let noDM = false;
+let deviceBanned = false;
+let turnstileLoaded = false;
 
 
 // UI ELEMENTS
@@ -175,8 +181,10 @@ async function getServerReadOnly(code) {
     return snap.val() === true;
 }
 
+
 // ONLOAD
-window.onload = async () => {
+async function boot() {
+    mark("boot started");
     authScreenEl = document.getElementById("authScreen");
     loadingScreenEl = document.getElementById("loadingScreen");
     bannedEl = document.getElementById("banned");
@@ -304,31 +312,28 @@ window.onload = async () => {
         uid = user.uid;
         window.uid = user.uid;
         
-        await checkBanStatus(uid);
-        await checkDeviceBan(user);
+        checkBanStatus(uid);
+        checkDeviceBan(user).catch(err => console.error("Device ban check failed:", err));
+        mark("auth ready");
 
         await finishAppLoad();
     });
-};
+}
 
 async function finishAppLoad() {
     listenToStatusLists();
     listenToMuteStatus();
-    const newUser = await loadSavedUser(uid);
 
-    try {
-        const themeSnap = await get(ref(db, `users/${uid}/voiceTheme`));
-        if (themeSnap.exists()) {
-            appSettings.voiceTheme = themeSnap.val();
-        } else {
-            appSettings.voiceTheme = 'none';
-        }
-    } catch (err) {
-        console.error("Failed to load voice theme from Firebase:", err);
-    }
+    const userSnap = await get(ref(db, `users/${uid}`));
+    const userData = userSnap.exists() ? userSnap.val() : {};
+    mark("user data loaded");
 
-    await loadUserServers();
+    const newUser = await loadSavedUser(uid, userData);
+    appSettings.voiceTheme = userData.voiceTheme || 'none';
+
+    await loadUserServers(userData.joinedServers);
     await validateSavedServers();
+    mark("servers ready");
     initSettingsUI();
 
     attachUIListeners();
@@ -344,16 +349,16 @@ async function finishAppLoad() {
         const handledInvite = await handleInvite();
         if (!handledInvite) {
             const targetServer = appSettings.startupServer || "public";
-            
-            const serverExists = targetServer === "public" || 
-                                targetServer === "announcements" || 
-                                targetServer === "system" || 
-                                myServers.some(s => s.code === targetServer);
+
+            const serverExists = targetServer === "public" ||
+                targetServer === "announcements" ||
+                targetServer === "system" ||
+                myServers.some(s => s.code === targetServer);
 
             if (serverExists) {
                 switchServer(targetServer);
             } else {
-                switchServer("public"); 
+                switchServer("public");
             }
         }
         setupNotificationListener("public");
@@ -361,6 +366,7 @@ async function finishAppLoad() {
 
         loadingScreenEl.classList.add("fade-out");
     }
+    mark("loading screen hidden");
 
     if (appSettings.startupSidebar && currentServer !== "announcements" && currentServer !== "system") {
         rightSidebarEl.style.display = 'flex';
@@ -554,18 +560,13 @@ function initAuthScreenUI() {
 
 
 // LOAD USER + SERVERS
-async function loadSavedUser(currentUid) {
-    const pfpSnap = await get(ref(db, `users/${currentUid}/pfpUrl`));
-
-    if (pfpSnap.exists() && profilePicEl) {
-        profilePicEl.src = pfpSnap.val();
+async function loadSavedUser(currentUid, userData) {
+    if (userData.pfpUrl && profilePicEl) {
+        profilePicEl.src = userData.pfpUrl;
     }
 
-    const userRef = ref(db, `users/${currentUid}/username`);
-    const snap = await get(userRef);
-
-    if (snap.exists()) {
-        username = snap.val();
+    if (userData.username) {
+        username = userData.username;
         usernameEl.textContent = username;
         localStorage.setItem(`username_${currentUid}`, username);
         return false;
@@ -588,68 +589,68 @@ async function loadSavedUser(currentUid) {
     return true;
 }
 
-async function loadUserServers() {
+async function loadUserServers(joinedObj) {
     myServers = [];
     if (serverListEl) serverListEl.innerHTML = "";
-    
-    const serversRef = ref(db, `users/${uid}/joinedServers`);
-    const snap = await get(serversRef);
 
-    if (!snap.exists()) {
+    if (!joinedObj) {
         updateNoServersMessage();
         return;
     }
 
-    const joinedObj = snap.val();
-    for (const code of Object.keys(joinedObj)) {
+    const codes = Object.keys(joinedObj);
+    const metas = await Promise.all(
+        codes.map(code => code === "system" ? null : getServerMeta(code))
+    );
+
+    codes.forEach((code, i) => {
         if (code === "system") {
             myServers.push({ code: "system", name: "System" });
             addServerToSidebar("system", "System");
-            continue;
+            return;
         }
-
-        const meta = await getServerMeta(code);
+        const meta = metas[i];
         const name = (meta.exists && meta.name) ? meta.name : `Server ${code}`;
-
         myServers.push({ code, name });
         addServerToSidebar(code, name);
-    }
+    });
 
     updateNoServersMessage();
 }
 
 async function validateSavedServers() {
-    const validServers = [];
-
-    for (const server of myServers) {
+    const results = await Promise.all(myServers.map(async (server) => {
         const { code, name } = server;
 
         if (code === "system") {
-            validServers.push({ code: "system", name: server.name || "System" });
-            continue;
+            return { code: "system", name: server.name || "System" };
         }
 
-        const meta = await getServerMeta(code);
+        try {
+            const meta = await getServerMeta(code);
+            if (!meta.exists) return null;
 
-        if (meta.exists) {
             const memberRef = ref(db, `servers/${code}/members/${uid}`);
             const memberSnap = await get(memberRef);
 
             if (!memberSnap.exists() && uid) {
                 console.log(`Migrating membership for server: ${code}`);
                 await set(memberRef, true, writeOptions());
-                validServers.push({ code, name });
+                return { code, name };
             } else if (memberSnap.exists() || (meta.createdBy === uid)) {
-                validServers.push({ code, name });
+                return { code, name };
             } else {
                 console.log(`User is no longer a member of server: ${code}`);
                 await remove(ref(db, `servers/${code}/activeUsers/${uid}`), writeOptions());
+                return null;
             }
-        } else {
+        } catch (err) {
+            console.warn(`Skipping server ${code}:`, err.code || err);
+            return null;
         }
-    }
+    }));
 
-    myServers = validServers;
+    myServers = results.filter(Boolean);
     localStorage.setItem("myServers", JSON.stringify(myServers));
 
     serverListEl.innerHTML = "";
@@ -1405,9 +1406,10 @@ async function checkBanStatus(userUid) {
 
     onValue(banRef, (banSnap) => {
         if (!banSnap.exists()) {
-            // Not banned
-            webContainerEl.style.display = "flex";
-            bannedEl.style.display = "none";
+            if (!deviceBanned) {
+                webContainerEl.style.display = "flex";
+                bannedEl.style.display = "none";
+            }
             return;
         }
 
@@ -1446,9 +1448,18 @@ async function checkBanStatus(userUid) {
 }
 
 async function checkDeviceBan(currentUser) {
-    const hwid = await generateHWID();
+    let hwid = localStorage.getItem("hwid_cache");
+    if (!hwid) {
+        hwid = await generateHWID();
+        localStorage.setItem("hwid_cache", hwid);
+    }
 
-    await set(ref(db, `users/${currentUser.uid}/hwid`), hwid);
+    const syncKey = `${currentUser.uid}:${hwid}`;
+    if (localStorage.getItem("hwid_synced") !== syncKey) {
+        set(ref(db, `users/${currentUser.uid}/hwid`), hwid)
+            .then(() => localStorage.setItem("hwid_synced", syncKey))
+            .catch(err => console.error("HWID write failed:", err));
+    }
 
     const hwBanSnap = await get(ref(db, `hwBans/${hwid}`));
     if (hwBanSnap.exists()) {
@@ -1464,6 +1475,7 @@ async function checkDeviceBan(currentUser) {
             return false;
         }
 
+        deviceBanned = true;
         document.getElementById("bannedMsg").innerHTML = `
             This device has been hardware banned from Acetyl Client.<br>
             Reason: <span>${banData.reason || "unspecified"}</span>
@@ -1733,6 +1745,7 @@ async function switchServer(serverId) {
 
         messagesListEl.innerHTML = "";
         lastMessage = null;
+        forceScrollBottom = true;
 
         unsubscribe = onChildAdded(announcementsQuery, (snap) => {
             const msg = snap.val();
@@ -1741,6 +1754,10 @@ async function switchServer(serverId) {
 
         switchView("chat");
         highlightActiveServer("announcements");
+        requestAnimationFrame(() => {
+            messagesListEl.scrollTop = messagesListEl.scrollHeight;
+            forceScrollBottom = false;
+        });
         return;
     }
 
@@ -1779,9 +1796,12 @@ async function switchServer(serverId) {
         currentKickUnsub = null;
     }
 
-    const meta = serverId === "public"
-        ? { exists: true, name: "Public", createdBy: null }
-        : await getServerMeta(serverId, true);
+    const [meta, readOnly] = await Promise.all([
+        serverId === "public"
+            ? { exists: true, name: "Public", createdBy: null }
+            : getServerMeta(serverId, true),
+        getServerReadOnly(serverId)
+    ]);
 
     if (!meta.exists) {
         alert("Server not found.");
@@ -1793,7 +1813,7 @@ async function switchServer(serverId) {
     const data = {
         name: meta.name,
         createdBy: meta.createdBy,
-        readOnly: await getServerReadOnly(serverId)
+        readOnly
     };
     const serverName = serverId === "public" ? "Public" : (data.name || serverId);
     const isOwner = data.createdBy === uid;
@@ -1824,7 +1844,7 @@ async function switchServer(serverId) {
     } else {
         setInputDisabledState(false, `Message #${serverName}`);
     }
-    
+
     currentServer = serverId;
 
     if (serverId !== "public" && serverId !== "announcements") {
@@ -1863,19 +1883,35 @@ async function switchServer(serverId) {
     }
 
     messagesRef = ref(db, `servers/${serverId}/messages`);
-    
+
     const messagesQuery = query(messagesRef, orderByChild("timestamp"), limitToLast(MESSAGES_PAGE));
-    
+
     messagesListEl.innerHTML = "";
     lastMessage = null;
+    forceScrollBottom = true;
+
+    let initialLoaded = false;
+    let newestLoadedTs = 0;
+
+    onValue(messagesQuery, (snap) => {
+        snap.forEach(c => {
+            const ts = c.val()?.timestamp || 0;
+            if (ts > newestLoadedTs) newestLoadedTs = ts;
+        });
+        initialLoaded = true;
+    }, { onlyOnce: true });
 
     const offAdded = onChildAdded(messagesQuery, (snap) => {
         const msg = { id: snap.key, ...snap.val() };
 
+        if (initialLoaded && (msg.timestamp || 0) < newestLoadedTs) {
+            return;
+        }
+
         if (msg.isDM) {
             const isSender = msg.uid === uid;
             const isReceiver = msg.dmToUid === uid;
-            if (!isSender && !isReceiver) return; 
+            if (!isSender && !isReceiver) return;
         }
 
         const isGrouped =
@@ -1884,9 +1920,10 @@ async function switchServer(serverId) {
             lastMessage &&
             lastMessage.uid === msg.uid &&
             Math.abs(msg.timestamp - lastMessage.timestamp) < 5 * 60 * 1000;
-        
+
         displayMessage(msg, isGrouped);
         lastMessage = msg;
+        if ((msg.timestamp || 0) > newestLoadedTs) newestLoadedTs = msg.timestamp || 0;
         maybeNotify(msg, serverId);
     });
 
@@ -1908,6 +1945,15 @@ async function switchServer(serverId) {
         }
     } else {
         switchView("chat");
+
+        messagesListEl.scrollTop = messagesListEl.scrollHeight;
+        requestAnimationFrame(() => {
+            messagesListEl.scrollTop = messagesListEl.scrollHeight;
+        });
+        setTimeout(() => {
+            messagesListEl.scrollTop = messagesListEl.scrollHeight;
+            forceScrollBottom = false;
+        }, 250);
     }
     highlightActiveServer(serverId);
 
@@ -2617,7 +2663,7 @@ function displayMessage(msg, isGrouped) {
 
     messagesListEl.appendChild(wrapper);
 
-    if (isNearBottom()) {
+    if (forceScrollBottom || isNearBottom()) {
         messagesListEl.scrollTop = messagesListEl.scrollHeight;
     }
 }
@@ -2694,7 +2740,7 @@ function displayAnnouncement(msg) {
 
     messagesListEl.appendChild(wrapper);
 
-    if (isNearBottom()) {
+    if (forceScrollBottom || isNearBottom()) {
         messagesListEl.scrollTop = messagesListEl.scrollHeight;
     }
 }
@@ -5332,6 +5378,16 @@ function setInputDisabledState(isDisabled, placeholderText) {
     }
 }
 
+function loadTurnstile() {
+    if (turnstileLoaded) return;
+    turnstileLoaded = true;
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+    s.async = true;
+    s.defer = true;
+    document.head.appendChild(s);
+}
+
 
 // NOTIFICATIONS
 function maybeNotify(msg, serverId) {
@@ -5600,3 +5656,5 @@ function hideContextMenu(e) {
         el.classList.remove("right-clicked");
     });
 }
+
+boot();
