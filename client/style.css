@@ -1011,6 +1011,47 @@ a {
     outline: #313135 solid 1px;
 }
 
+.file-icon {
+    font-size: 1.5rem;
+}
+
+.message-video {
+    display: block;
+    max-width: 440px;
+    width: 100%;
+    max-height: 320px;
+    border-radius: 6px;
+    background: #000;
+    margin-left: 20px;
+    margin-bottom: 10px;
+}
+
+.image-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.7);
+    cursor: zoom-out;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.image-modal.hidden {
+    display: none;
+}
+
+.image-modal-img {
+    max-width: 95vw;
+    max-height: 92vh;
+    border-radius: 8px;
+    object-fit: contain;
+    cursor: default;
+}
+
 .yt-card {
     position: relative;
     max-width: 460px;

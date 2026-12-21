@@ -93,6 +93,8 @@ let lastVoiceUsers = [];
 let noDM = false;
 let deviceBanned = false;
 let turnstileLoaded = false;
+let imageModal = null;
+let imageModalImg = null;
 
 
 // UI ELEMENTS
@@ -2624,10 +2626,26 @@ function displayMessage(msg, isGrouped) {
         const fileWrapper = document.createElement("div");
         fileWrapper.classList.add("file-message");
 
-        if (msg.fileType && msg.fileType.startsWith("image/")) {
+        const mime = msg.fileType || "";
+        const isImage = mime.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(msg.fileName || msg.fileUrl);
+        const isVideo = mime.startsWith("video/") || /\.(mp4|webm|mov|ogv|m4v)$/i.test(msg.fileName || msg.fileUrl);
+
+        if (isImage) {
             const imgEl = document.createElement("img");
             imgEl.src = msg.fileUrl;
             imgEl.classList.add("server-image");
+            imgEl.style.cursor = "zoom-in";
+
+            imgEl.addEventListener("click", (e) => {
+                e.stopPropagation();
+                openImageModal(msg.fileUrl);
+            });
+
+            imgEl.addEventListener("load", () => {
+                if (forceScrollBottom || isNearBottom()) {
+                    messagesListEl.scrollTop = messagesListEl.scrollHeight;
+                }
+            }, { once: true });
 
             imgEl.onerror = () => {
                 imgEl.remove();
@@ -2638,13 +2656,28 @@ function displayMessage(msg, isGrouped) {
             };
 
             fileWrapper.appendChild(imgEl);
+        } else if (isVideo) {
+            const videoEl = document.createElement("video");
+            videoEl.className = "message-video";
+            videoEl.src = msg.fileUrl;
+            videoEl.controls = true;
+            videoEl.preload = "metadata";
+            videoEl.playsInline = true;
+
+            videoEl.addEventListener("loadedmetadata", () => {
+                if (forceScrollBottom || isNearBottom()) {
+                    messagesListEl.scrollTop = messagesListEl.scrollHeight;
+                }
+            }, { once: true });
+
+            fileWrapper.appendChild(videoEl);
         } else {
             const fileBox = document.createElement("div");
             fileBox.classList.add("file-box");
 
             const iconEl = document.createElement("div");
             iconEl.classList.add("file-icon");
-            iconEl.textContent = "📄";
+            iconEl.innerHTML = '<i class="fa-brands fa-swift"></i>';
 
             const filenameEl = document.createElement("span");
             filenameEl.classList.add("file-name");
@@ -2828,6 +2861,38 @@ function listenToStatusLists() {
         }, () => resolve());
     });
     statusReady = Promise.all([watch("status/admins", adminUids), watch("status/og", ogUids)]);
+}
+
+function openImageModal(src) {
+    if (!src) return;
+
+    if (!imageModal) {
+        imageModal = document.createElement("div");
+        imageModal.className = "image-modal hidden";
+
+        imageModalImg = document.createElement("img");
+        imageModalImg.className = "image-modal-img";
+
+        imageModal.appendChild(imageModalImg);
+        document.body.appendChild(imageModal);
+
+        imageModal.addEventListener("click", (e) => {
+            if (e.target === imageModal) {
+                imageModal.classList.add("hidden");
+                imageModalImg.removeAttribute("src");
+            }
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && imageModal && !imageModal.classList.contains("hidden")) {
+                imageModal.classList.add("hidden");
+                imageModalImg.removeAttribute("src");
+            }
+        });
+    }
+
+    imageModalImg.src = src;
+    imageModal.classList.remove("hidden");
 }
 
 
