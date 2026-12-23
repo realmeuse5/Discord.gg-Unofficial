@@ -108,6 +108,7 @@
         <ul>
             <li id="contextInvite">Invite</li>
             <li id="contextKick">Kick</li>
+            <li id="contextBot">Bot Settings</li>
             <li id="contextLeaveServer" class="danger">Leave Server</li>
         </ul>
     </div>
@@ -204,7 +205,10 @@
             </div>
 
             <div id="messageBar">
-                <span id="attachedFileLabel" class="hidden"></span>
+                <div id="attachedFileLabel" class="hidden">
+                    <span id="attachedFileName"></span>
+                    <button type="button" id="removeAttachedFileBtn" title="Remove attachment">&times;</button>
+                </div>
 
                 <div id="messageRow">
                     <input type="file" id="fileInput" class="hidden">
@@ -262,6 +266,20 @@
                 </div>
 
                 <div class="voice-grid"></div>
+            </div>
+
+            <div id="botSettingsContainer" class="hidden app-view">
+                <div id="chatHeader">
+                    <div id="chatHeaderTitle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="channel-glyph"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"></path></svg>
+                        <span id="botServerName"></span>
+                        <span style="margin-left:10px; color: #96979e">Bot Settings</span>
+                    </div>
+                    <div id="chatHeaderActions">
+                        <button id="botBackBtn">◀&ensp;Back</button>
+                    </div>
+                </div>
+                <div id="botSettingsBody"></div>
             </div>
 
             <div id="systemContainer" class="hidden app-view">

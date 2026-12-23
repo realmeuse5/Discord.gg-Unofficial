@@ -290,11 +290,11 @@ a {
     align-items: center;
     justify-content: center;
     font-family: 'DM Sans', sans-serif;
-    gap: 10px
+    gap: 10px;
 }
 
 #chatHeaderActions button:hover {
-    color: #ddd9d9;
+    color: #fff;
 }
 
 #chatHeaderActions button svg {
@@ -384,11 +384,34 @@ a {
 }
 
 #attachedFileLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
     margin-bottom: 15px;
     margin-left: 10px;
     margin-top: 5px;
     font-size: 1rem;
     color: #96979e;
+    padding-right: 50px;
+}
+
+#removeAttachedFileBtn {
+    background: none;
+    border: none;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 1.1rem;
+}
+
+#attachedFileLabel:hover #removeAttachedFileBtn,
+#removeAttachedFileBtn:focus-visible {
+    opacity: 1;
+    color: #96979e;
+}
+
+#removeAttachedFileBtn:hover {
+    color: #fff !important;
 }
 
 /* SIDEBAR */
@@ -948,6 +971,30 @@ a {
     font-size: 1.3rem;
     display: flex;
     margin-bottom: 5px;
+    margin-left: 15px;
+}
+
+.bot-badge {
+    align-items: center;
+    justify-content: center;
+    background-color: #1c1c1e;
+    color: #96979e;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 8px;
+    align-self: center;
+    cursor: pointer;
+}
+
+.bot-username {
+    font-weight: 600;
+    color: #ffffff;
+    font-size: 1.3rem;
+    display: flex;
+    margin-bottom: 5px;
+    margin-left: 15px;
 }
 
 .text {
@@ -998,7 +1045,6 @@ a {
     cursor: pointer;
     padding: 5px 20px;
     margin-top: 10px;
-    transition: background 0.15s ease;
     width: fit-content;
     height: 50px;
     font-size: 1.2rem;
@@ -1194,74 +1240,6 @@ a {
     text-decoration: underline;
 }
 
-/* FEEDBACK */
-
-#feedbackViewer {
-    height: 90vh;
-    width: 100%;
-    overflow-x: hidden;
-}
-
-.feedbackMessage {
-    padding: 0 20px;
-    margin-bottom: 20px;
-    margin-left: 0;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-
-    display: flex;
-    flex-direction: column;
-
-    word-wrap: break-word;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-    overflow: hidden;
-}
-
-.feedbackMessage:hover {
-    background-color: #222327;
-}
-
-.feedback-header {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    align-items: center;
-}
-
-.feedback-category {
-    font-weight: 600;
-    color: #ffffff;
-    font-size: 1.4rem;
-    display: flex;
-    margin-bottom: 5px;
-    margin-left: 20px;
-}
-
-.feedback-body {
-    color: #ffffff;
-    font-size: 1.3rem;
-    word-wrap: break-word;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-    margin-left: 20px;
-    min-width: 0;
-}
-
-.feedback-timestamp {
-    font-size: 0.8rem;
-    color: #96979e;
-    margin-left: 10px;
-}
-
-.feedback-footer {
-    color: #ffffff;
-    font-size: 1.3rem;
-    margin-left: 20px;
-}
-
 /* RIGHT CLICK MENU */
 
 .context-menu {
@@ -1289,8 +1267,6 @@ a {
 .danger {
     color: #f2555a !important;
 }
-
-
 
 @keyframes pop {
   0% {
@@ -1674,6 +1650,49 @@ a {
 
 .setting-item select:hover {
     background-color: #303035;
+}
+
+/* BOT SETTINGS */
+
+#botSettingsContainer.active { 
+    display: flex !important; 
+    flex-direction: column; 
+    flex: 1; 
+    min-width: 0; 
+    overflow: hidden; 
+}
+
+#botSettingsBody { 
+    flex: 1; 
+    min-height: 0; 
+    overflow-y: auto; 
+    padding-top: 20px; 
+}
+
+#botSettingsBody hr { 
+    border: none; 
+    border-top: 1px solid #29292d; 
+    margin-bottom: 20px; 
+}
+
+#botSettingsBody .setting-item { 
+    flex-wrap: wrap; 
+}
+
+#botSettingsBody .setting-item select { 
+    display: block; 
+    max-width: 100%; 
+    text-overflow: ellipsis; 
+}
+
+#botSettingsBody .msg-join-voice-btn { 
+    width: auto; 
+    margin: 0; 
+    padding: 5px 14px; 
+}
+
+#botBackBtn:hover { 
+    color: #fff; 
 }
 
 /* AUTH */

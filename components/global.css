@@ -241,6 +241,7 @@ body {
 .footer-list {
     display: flex;
     flex-direction: column;
+    gap: 5px;
 }
 
 .footer-list h1 {

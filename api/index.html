@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Acetyl API</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="/client/assets/apiLogoFavicon.svg">
+    
+    <link rel="stylesheet" href="/components/global.css">
+    <link rel="stylesheet" href="style.css">    
+    <script src="/components/components.js" defer></script>
+</head>
+<body>
+    <div id="header"></div>
+
+    <div id="content">
+        <div id="title">
+            <img src="/client/assets/apiLogoFavicon.svg">
+            <h1>Acetyl Bot API</h1>
+            <p>(for developers)</p>
+            <div id="options">
+                <a title="View as Markdown" href="/api.md" target="_blank" rel="noopener" class="markdown"><svg xmlns="http://www.w3.org/2000/svg" width="17" viewBox="1.243 0.843 9.483 10.345" aria-hidden="true" fill=currentColor><path d="M8.949 2.505a.497.497 0 0 1 .546.546L9.5 3.1V8a.5.5 0 0 1-1 0V4.207l-5.147 5.15a.5.5 0 1 1-.707-.707L7.794 3.5H4a.5.5 0 0 1 0-1h4.9z"/>
+                </svg></a>
+                <a title="Ask ChatGPT" href="https://chatgpt.com/?q=Read%20https%3A%2F%2Facetyl.cc%2Fapi.md%20%28the%20Acetyl%20Bot%20API%20docs%29%20and%20help%20me%20with%20my%20bot.%20Start%20by%20asking%20what%20I%20want%20it%20to%20do." target="_blank" rel="noopener"><i class="fa-brands fa-openai"></i></a>
+                <a title="Ask Claude" href="https://claude.ai/new?q=Read%20https%3A%2F%2Facetyl.cc%2Fapi.md%20%28the%20Acetyl%20Bot%20API%20docs%29%20and%20help%20me%20with%20my%20bot.%20Start%20by%20asking%20what%20I%20want%20it%20to%20do." target="_blank" rel="noopener"><i class="fa-brands fa-claude"></i></a>
+                <a title="Ask Perplexity" href="https://www.perplexity.ai/search?q=Read%20https%3A%2F%2Facetyl.cc%2Fapi.md%20%28the%20Acetyl%20Bot%20API%20docs%29%20and%20help%20me%20with%20my%20bot.%20Start%20by%20asking%20what%20I%20want%20it%20to%20do." target="_blank" rel="noopener"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.714 5.388 1.96v5.33M12 7.714H2.694v8.571h2.238M12 7.715l-6.612 5.754v8.571L12 16.286l6.612 5.754v-8.57zm0 0V23.51m0-15.796h9.306v8.571h-2.238M12 7.715l6.612-5.756v5.33M12 7.714V.49m0 7.224v8.571"/></svg></a>
+            </div>
+        </div>
+
+        <p style="margin-bottom: 30px;">Bots for your own Acetyl server: welcome messages, slash commands and custom code.</p>
+
+        <div class="section">
+            <h2>Without Code</h2>
+            <p>1. Right click a server you own ➔ Bot Settings ➔ Create Bot.</p>
+            <p>2. Set a custom welcome message (<code>{user}</code> = the new member).</p>
+            <p>3. Add commands such as <code>/ping</code> ➔ bot responds <code>pong</code> (<code>{user}</code> = sender of message).</p>
+        </div>
+
+        <div class="section">
+            <h2>Custom Bot Quickstart</h2>
+            <p>This documentation will focus on Javascript, but you can use any language as the bot only talks to Acetyl over plain HTTPS. To start, all you need is your own Acetyl server and a free Cloudflare account.</p>
+            <p>1. Cloudflare dashboard ➔ Workers & Pages ➔ Create Application ➔ Start with Hello World! ➔ Deploy.</p>
+            <p>2. Edit code, paste the template below (this quickstart creates a basic dice rolling bot), deploy, and copy the Worker URL.</p>
+            <p>3. Go to your Acetyl Client server ➔ Bot Settings ➔ Webhook URL ➔ paste your worker url. The signing secret is copied, though you won't need it for this starter bot.</p>
+            <p>4. Send <code>/roll</code> in your server to test if your bot is working.</p>
+
+            <script type="text/plain" data-code data-lang="js" data-title="index.js">export default {
+    async fetch(request, env) {
+        // If someone visits your worker url directly
+        if (request.method !== "POST") return new Response("Acetyl Roll Bot");
+
+        // Replies to a new /roll message
+        const event = await request.json();
+        if (event.type === "message.create" && event.text === "/roll") {
+            const roll = 1 + Math.floor(Math.random() * 6);
+            return Response.json({ reply: `@${event.user.username} rolled ${roll}` });
+        }
+        return new Response("ok");
+    }
+};
+            </script>
+        </div>
+
+        <div class="section">
+            <h2>Events</h2>
+            <p>Sent as an HTTPS <code>POST</code> with a JSON body.</p>
+            
+            <div class="acx-table">
+                <table>
+                    <thead>
+                    <tr><th>Type</th><th>When</th><th>Fields</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr><td><code>member.join</code></td><td>A user joins</td><td><code>type</code>, <code>serverCode</code>, <code>user.uid</code>, <code>user.username</code>, <code>timestamp</code></td></tr>
+                    <tr><td><code>message.create</code></td><td>A message is sent starting with <code>/</code></td><td>the above, plus <code>messageId</code> and <code>text</code></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <script type="text/plain" data-code data-lang="json" data-title="json">{
+    "type": "message.create",
+    "serverCode": "abc123",
+    "messageId": "-0example",
+    "text": "/roll",
+    "user": { "uid": "USER_UID", "username": "user1234" },
+    "timestamp": 1797900000000
+}
+
+            </script>
+        </div>
+
+        <div class="section">
+            <h2>Replying</h2>
+            <p>Answer with <code>{ "reply": "text" }</code> to send a message as your bot, or any other response to stay quiet. Replies have a max of 1,000 characters.</p>
+        </div>
+
+        <div class="section">
+            <h2>Verifying signatures (optional)</h2>
+            <p>1. Copy the signing secret you got from before. If you've lost it, save the webhook URL again to get a new one.</p>
+            <p>2. Go to your Cloudflare worker ➔ Settings ➔ Variables and Secrets ➔ add secret <code>SIGNING_SECRET</code> ➔ Deploy.</p>
+            <p>3. Use this worker template script to verify requests from Acetyl using your signing secret.</p>
+
+            <script type="text/plain" data-code data-lang="js" data-title="index.js">export default {
+    async fetch(request, env) {
+        // If someone visits your worker url directly
+        if (request.method !== "POST") return new Response("Acetyl Roll Bot");
+
+        // Check if the request is actually from Acetyl
+        const body = await request.text();
+        if (!await isFromAcetyl(request, body, env.SIGNING_SECRET)) {
+            return new Response("Bad signature", { status: 401 });
+        }
+
+        // Replies to a new /roll message
+        const event = JSON.parse(body);
+        if (event.type === "message.create" && event.text === "/roll") {
+            const roll = 1 + Math.floor(Math.random() * 6);
+            return Response.json({ reply: `@${event.user.username} rolled ${roll}` });
+        }
+        return new Response("ok");
+    }
+};
+
+// Leave this part as it is
+async function isFromAcetyl(request, body, secret) {
+    const timestamp = request.headers.get("X-Acetyl-Timestamp");
+    const signature = request.headers.get("X-Acetyl-Signature") || "";
+    if (!/^[0-9a-f]{64}$/.test(signature) || !(Math.abs(Date.now() - timestamp) < 300000)) return false;
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+        "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    const bytes = Uint8Array.from(signature.match(/../g), h => parseInt(h, 16));
+    return crypto.subtle.verify("HMAC", key, bytes, encoder.encode(`${timestamp}.${body}`));
+}
+            </script>
+        </div>
+
+        <div class="section">
+            <h2>Sending messages with a token</h2>
+            <p>For messages that aren't replies to a command, such as automated reminders. Create the token in Bot Settings. Copy the bot token and use it to send messages from your bot.</p>
+
+            <script type="text/plain" data-code data-lang="js" data-title="js">const response = await fetch("https://api.acetyl.cc/v1/messages", {
+    method: "POST",
+    headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bot BOT_TOKEN",
+    },
+    body: JSON.stringify({ text: "Hello from my bot!" }),
+});
+console.log(response.status, await response.json());
+            </script>
+
+            <p>After sending a message, here's what each status means.</p>
+
+            <div class="acx-table">
+                <table>
+                    <thead>
+                    <tr><th>Status</th><th>Meaning</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr><td><code>201</code></td><td>Posted</td></tr>
+                    <tr><td><code>400</code></td><td>Text missing or over 1,000 characters</td></tr>
+                    <tr><td><code>401</code></td><td>Wrong or revoked token</td></tr>
+                    <tr><td><code>403</code></td><td>Bot off, server read-only, or bot no longer has access</td></tr>
+                    <tr><td><code>429</code></td><td>Rate limited, try again in a minute</td></tr>
+                    <tr><td><code>500</code></td><td>Something went wrong on Acetyl's side</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Extra stuff</h2>
+            <p>For building game functionalities in your bot, it needs to remember what happened before. You can use storage, such as Cloudflare Workers KV, which is free to use.</p>
+            <p>This bot plays count to 100. Players take turns sending <code>/count 1</code>, <code>/count 2</code> and so on. A wrong number, or going twice in a row, starts it over.</p>
+            <p>1. Cloudflare dashboard ➔ Storage & Databases ➔ Workers KV ➔ Create a namespace.</p>
+            <p>2. Go to your Worker ➔ Bindings ➔ add a KV namespace binding named <code>GAMES</code>.</p>
+            <p>3. Paste the code below and deploy, just like in the quickstart.</p>
+
+            <script type="text/plain" data-code data-lang="js" data-title="index.js">export default {
+    async fetch(request, env) {
+        if (request.method !== "POST") return new Response("Acetyl Count Bot");
+
+        const event = await request.json();
+        const match = event.type === "message.create" && /^\/count (\d+)$/.exec(event.text);
+        if (!match) return new Response("ok");
+
+        const number = Number(match[1]);
+        const key = `count:${event.serverCode}`; // one game per server
+
+        // Load the game, or start at 0
+        const game = await env.GAMES.get(key, "json") || { count: 0, player: "" };
+        const correct = number === game.count + 1 && event.user.uid !== game.player;
+
+        if (correct && number < 100) {
+            await env.GAMES.put(key, JSON.stringify({ count: number, player: event.user.uid }));
+            return new Response("ok");
+        } else {
+            // Someone won or slipped up, so start over
+            await env.GAMES.delete(key);
+            if (correct) {
+                return Response.json({ reply: `🎉 @${event.user.username} reached 100!` });
+            } else {
+                return Response.json({ reply: `@${event.user.username} broke the count. Start again with /count 1` })
+            }
+        }
+    }
+};
+            </script>
+        </div>
+
+        <div class="section">
+            <h2>Limits</h2>
+            <p>• One bot per server, three bots per owner. No bots in Public or Announcements.</p>
+            <p>• Bot name: 24 characters. Welcome message: 500.</p>
+            <p>• 50 commands per bot. Commands must start with <code>/</code> plus up to 20 characters.</p>
+            <p>• About 20 command messages and token sends per minute, per server.</p>
+            <p>• About 5 new-member events per minute.</p>
+            <p>• DMs are never sent to bots. No events in read-only servers.</p>
+        </div>
+
+        <div class="section">
+            <h2>Security</h2>
+            <p>• Keep tokens and signing secrets out of GitHub and browser code.</p>
+            <p>• Leaked token: Create / Reset in Bot Settings. Leaked signing secret: save the webhook URL again.</p>
+        </div>
+    </div>
+
+    <div id="footer"></div>
+
+    <script>
+        (() => {
+            const COMMENT = { js: /\/\/.*|\/\*[\s\S]*?\*\//, json: null, http: null, bash: /(?<=^|\s)#.*/ };
+            const RULES = [
+                ["property", /"(?:\\.|[^"\\\n])*"(?=\s*:)/],
+                ["string",   /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/],
+                ["regex",    /(?<=[(,=:!&|?]\s*)\/(?![\/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n])+\/[a-z]*/],
+                ["keyword",  /\b(?:async|await|break|case|catch|class|const|continue|default|else|export|for|from|function|if|import|let|new|of|return|switch|throw|try|typeof|while|GET|POST|PATCH|DELETE|npx)\b/],
+                ["constant", /\b(?:true|false|null|undefined)\b/],
+                ["number",   /\b\d+(?:\.\d+)?\b/],
+                ["function", /\b[A-Za-z_$][\w$]*(?=\()/],
+                ["property", /\b[A-Za-z_][\w-]*(?=:(?!\/))/],
+            ];
+            
+            function dedent(text) {
+                const lines = text.replace(/^\s*\n/, "").trimEnd().split("\n");
+                const indent = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^\s*/)[0].length));
+                return lines.map(l => l.slice(indent)).join("\n");
+            }
+            
+            function highlight(code, lang, target) {
+                const comment = lang in COMMENT ? COMMENT[lang] : COMMENT.js;
+                const rules = comment ? [["comment", comment], ...RULES] : RULES;
+                const pattern = new RegExp(rules.map(r => `(${r[1].source})`).join("|"), "gm");
+                let last = 0;
+                for (const match of code.matchAll(pattern)) {
+                const span = document.createElement("span");
+                span.className = rules[match.slice(1).findIndex(g => g !== undefined)][0];
+                span.textContent = match[0];
+                target.append(code.slice(last, match.index), span);
+                last = match.index + match[0].length;
+                }
+                target.append(code.slice(last));
+            }
+            
+            document.querySelectorAll("script[data-code]").forEach(source => {
+                const { lang = "js", title = lang } = source.dataset;
+                const code = dedent(source.textContent);
+                const copyIcon = `<svg xmlns="http://w3.org" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="8" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M8 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v3"></path>
+                </svg>`;
+                const checkIcon = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="19 5 10 17 5 11"></polyline>
+                </svg>`;
+            
+                const block = document.createElement("div");
+                block.className = "acx";
+                const bar = document.createElement("div");
+                bar.className = "acx-bar";
+                const name = document.createElement("span");
+                name.textContent = title;
+                const button = document.createElement("button");
+                button.type = "button";
+                button.title = "Copy";
+                button.innerHTML = copyIcon;
+                button.addEventListener("click", async () => {
+                    await navigator.clipboard.writeText(code);
+                    button.innerHTML = checkIcon;
+                setTimeout(() => button.innerHTML = copyIcon, 2000);
+                });
+                const pre = document.createElement("pre");
+                const output = document.createElement("code");
+                highlight(code, lang, output);
+            
+                bar.append(name, button);
+                pre.append(output);
+                block.append(bar, pre);
+                source.replaceWith(block);
+            });
+        })();
+    </script>
+</body>
+</html>

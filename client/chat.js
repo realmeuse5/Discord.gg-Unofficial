@@ -1,5 +1,6 @@
 // IMPORTS
 import { db, auth, noAuthMode, initAuthMode } from "./firebase-init.js";
+import { openBotSettings } from "./botSettings.js";
 import { 
     ref, push, onChildAdded, onChildRemoved, onChildChanged, 
     remove, get, child, set, onDisconnect, onValue,
@@ -104,6 +105,7 @@ let bannedEl;
 let bannedMsgEl;
 let webContainerEl;
 let systemContainerEl;
+let botSettingsContainerEl;
 let usernameEl;
 let profilePicEl;
 let adminBtnEl;
@@ -124,6 +126,8 @@ let messageInputEl;
 let fileInputEl;
 let attachBtnEl;
 let attachedFileLabelEl;
+let attachedFileNameEl;
+let removeAttachedFileBtnEl;
 let chatHeaderNameEl;
 let headerReadOnlyBtnEl;
 let headerVoicechatBtnEl;
@@ -144,6 +148,7 @@ let contextMenuEl;
 let contextLeaveBtnEl;
 let contextInviteBtnEl;
 let contextKickBtnEl;
+let contextBotBtnEl;
 let messageContextMenu;
 let msgContextQuickActions;
 let msgContextDivider;
@@ -193,6 +198,7 @@ async function boot() {
     bannedMsgEl = document.getElementById("bannedMsg");
     webContainerEl = document.getElementById("webContainer");
     systemContainerEl = document.getElementById("systemContainer");
+    botSettingsContainerEl = document.getElementById("botSettingsContainer")
     usernameEl = document.getElementById("username");
     profilePicEl = document.getElementById("profilePicture");
     adminBtnEl = document.getElementById("adminBtn");
@@ -213,6 +219,8 @@ async function boot() {
     fileInputEl = document.getElementById("fileInput");
     attachBtnEl = document.getElementById("attachBtn");
     attachedFileLabelEl = document.getElementById("attachedFileLabel");
+    attachedFileNameEl = document.getElementById("attachedFileName");
+    removeAttachedFileBtnEl = document.getElementById("removeAttachedFileBtn");
     chatHeaderNameEl = document.getElementById("chatHeaderName");
     headerReadOnlyBtnEl = document.getElementById("headerReadOnly");
     headerVoicechatBtnEl = document.getElementById("headerVoicechatBtn");
@@ -233,6 +241,7 @@ async function boot() {
     contextLeaveBtnEl = document.getElementById("contextLeaveServer");
     contextInviteBtnEl = document.getElementById("contextInvite");
     contextKickBtnEl = document.getElementById("contextKick");
+    contextBotBtnEl = document.getElementById("contextBot");
     messageContextMenu = document.getElementById("messageContextMenu");
     msgContextQuickActions = document.getElementById("msgContextQuickActions");
     msgContextDivider = document.getElementById("msgContextDivider");
@@ -258,7 +267,8 @@ async function boot() {
         chat: [chatContainerEl, messageBarEl],
         guidelines: [guidelinesContainerEl, guidelinesEl],
         voice: [voiceContainerEl],
-        system: [systemContainerEl]
+        system: [systemContainerEl],
+        botSettings: [botSettingsContainerEl],
     };
 
     if (noAuthMode) {
@@ -776,6 +786,15 @@ function attachUIListeners() {
         handleFileSelection(file);
     });
 
+    if (removeAttachedFileBtnEl) {
+        removeAttachedFileBtnEl.addEventListener("click", (e) => {
+            attachedFile = null;
+            if (fileInputEl) fileInputEl.value = "";
+            if (attachedFileNameEl) attachedFileNameEl.textContent = "";
+            if (attachedFileLabelEl) attachedFileLabelEl.classList.add("hidden");
+        });
+    }
+
     messageInputEl.addEventListener("paste", (e) => {
         const clipboardData = e.clipboardData || window.clipboardData;
         if (!clipboardData || !clipboardData.files) return;
@@ -923,6 +942,18 @@ function attachUIListeners() {
         });
     }
 
+    if (contextBotBtnEl) {
+        contextBotBtnEl.addEventListener("click", async () => {
+            const code = contextMenuTargetServer;
+            contextMenuEl.classList.add("hidden");
+            if (!code) return;
+            const meta = await getServerMeta(code);
+            switchView("botSettings");
+            openBotSettings(code, meta?.name || code,
+                () => switchView(currentServer === "system" ? "system" : "chat"));
+        });
+    }
+
     if (contextInviteBtnEl) {
         contextInviteBtnEl.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -987,26 +1018,6 @@ function attachUIListeners() {
             e.stopPropagation();
             if (!targetContextMenuMsg) return;
 
-            const targetUser = targetContextMenuMsg.username || userCache[targetContextMenuMsg.uid]?.username || "User";
-            hideContextMenu();
-            
-            if (messageInputEl) {
-                messageInputEl.innerHTML = `<span class="input-mention" contenteditable="false">@${targetUser},</span>&nbsp;`;
-                messageInputEl.focus();
-                const range = document.createRange();
-                const selection = window.getSelection();
-                range.selectNodeContents(messageInputEl);
-                range.collapse(false);
-                selection.removeAllRanges();
-                selection.addRange(range);
-            }
-        });
-    }
-
-    if (msgContextDm) {
-        msgContextDm.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (!targetContextMenuMsg) return;
             const targetUser = targetContextMenuMsg.username || userCache[targetContextMenuMsg.uid]?.username || "User";
             hideContextMenu();
             
@@ -2106,6 +2117,7 @@ async function joinServer() {
     ]);
 
     await sendBotMessage(code, `👋 @${username} joined the server!`);
+    notifyBot("member.join", code);
 
     addServerToSidebar(code, name);
     switchServer(code);
@@ -2295,7 +2307,7 @@ function handleFileSelection(file) {
     }
 
     attachedFile = file;
-    attachedFileLabelEl.textContent = `Attached: ${file.name}`;
+    if (attachedFileNameEl) attachedFileNameEl.textContent = `Attached: ${file.name}`;
     attachedFileLabelEl.classList.remove("hidden");
 }
 
@@ -2362,16 +2374,18 @@ async function sendMessage() {
             fileType
         };
 
-        await push(messagesRef, messageData, writeOptions());
+        const serverCode = messagesRef.parent.key;
+        const sent = await push(messagesRef, messageData, writeOptions());
+        if (text.startsWith("/")) notifyBot("message.create", serverCode, sent.key);
         enforceMessageLimit().catch(err => console.error("Message cleanup failed:", err));
     }
 
     messageInputEl.innerHTML = "";
     attachedFile = null;
     fileInputEl.value = "";
-    attachedFileLabelEl.textContent = "";
+    if (attachedFileNameEl) attachedFileNameEl.textContent = "";
     attachedFileLabelEl.classList.add("hidden");
-    noDM = false;
+    noDM = false; 
 }
 
 function parseDM(text) {
@@ -2432,7 +2446,7 @@ async function postAnnouncement() {
     messageInputEl.innerHTML = "";
     attachedFile = null;
     fileInputEl.value = "";
-    attachedFileLabelEl.textContent = "";
+    if (attachedFileNameEl) attachedFileNameEl.textContent = "";
     attachedFileLabelEl.classList.add("hidden");
 }    
 
@@ -2460,6 +2474,21 @@ async function sendBotMessage(serverId, text, action = null, bypassReadOnly = fa
     } catch (err) {
         console.error("Failed to send server bot message:", err);
         return null;
+    }
+}
+
+async function notifyBot(type, serverCode, messageId) {
+    try {
+        await fetch("https://api.acetyl.cc/v1/events", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${await auth.currentUser.getIdToken()}`
+            },
+            body: JSON.stringify({ type, serverCode, messageId })
+        });
+    } catch (err) {
+        console.warn("Bot ping failed:", err);
     }
 }
 
@@ -2501,7 +2530,9 @@ function displayMessage(msg, isGrouped) {
     let nameEl = null;
     let avatarEl = null;
 
-    const profile = getProfile(msg.uid, (freshProfile) => {
+    const profile = msg.isBot
+    ? { username: msg.username, pfpUrl: "/client/assets/botPfp.png" }
+    : getProfile(msg.uid, (freshProfile) => {
         if (nameEl) updateNameElement(nameEl, freshProfile, msg);
         if (avatarEl) avatarEl.src = freshProfile.pfpUrl;
     });
@@ -2528,7 +2559,13 @@ function displayMessage(msg, isGrouped) {
         header.classList.add("message-header");
 
         nameEl = document.createElement("span");
-        nameEl.classList.add("username");
+        if (msg.isBot) {
+            nameEl.classList.add("bot-username");
+        } else if (msg.isSystem) {
+            nameEl.classList.add("system-username");
+        } else {
+           nameEl.classList.add("username"); 
+        }
 
         if (msg.isDM) {
             const dmTag = document.createElement("span");
@@ -2546,7 +2583,7 @@ function displayMessage(msg, isGrouped) {
 
         updateNameElement(nameEl, profile, msg);
 
-        if (!msg.isSystem) {
+        if (!msg.isSystem && !msg.isBot) {
             nameEl.style.cursor = "pointer";
             nameEl.title = "Click to DM this user";
 
@@ -2798,6 +2835,14 @@ function updateNameElement(nameEl, profile, msg) {
         `;
     } else {
         nameEl.textContent = displayUsername;
+    }
+
+    if (msg.isBot) {
+        const badge = document.createElement("span");
+        badge.textContent = "BOT";
+        badge.classList.add("bot-badge");
+        badge.title = "Unofficial bot using the Acetyl API"
+        nameEl.appendChild(badge);
     }
 }
 
@@ -5410,6 +5455,7 @@ async function handleInvite() {
         }
 
         await sendBotMessage(joinCode, `👋 @${username} joined the server!`);
+        notifyBot("member.join", code);
 
         addServerToSidebar(joinCode, serverName);
         switchServer(joinCode);
@@ -5674,6 +5720,7 @@ async function showServerContextMenu(e, serverCode) {
         }
     }
 
+    contextBotBtnEl.style.display = isOwner ? "block" : "none";
     contextMenuEl.classList.remove("hidden");
 
     const menuHeight = contextMenuEl.offsetHeight;
