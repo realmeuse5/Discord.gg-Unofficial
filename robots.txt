@@ -2,9 +2,11 @@ User-agent: *
 Disallow: /legal
 Disallow: /pricing
 Disallow: /client
+Disallow: /alt
 Allow: /
 Allow: /terms
 Allow: /privacy
 Allow: /support
+Allow: /api
 
 Sitemap: https://acetyl.cc/sitemap.xml
